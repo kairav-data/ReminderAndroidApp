@@ -15,7 +15,7 @@ class Converters {
     fun toPriority(value: String): ReminderPriority = ReminderPriority.valueOf(value)
 }
 
-@Database(entities = [Reminder::class], version = 2, exportSchema = false)
+@Database(entities = [Reminder::class], version = 4, exportSchema = false)
 @TypeConverters(Converters::class)
 abstract class ReminderDatabase : RoomDatabase() {
     abstract fun reminderDao(): ReminderDao

@@ -62,3 +62,21 @@ val Grey99   = Color(0xFFFFFBFE)
 val SurfaceDark        = Color(0xFF1E1B2E)
 val SurfaceVariantDark = Color(0xFF2C2840)
 val CardDark           = Color(0xFF252235)
+
+// Custom theme colors
+val MidnightAccent = Color(0xFF8B5CF6)
+val MidnightBackground = Color(0xFF0F0B1E)
+val MidnightSurface = Color(0xFF161226)
+
+val ForestAccent = Color(0xFF2E7D32)
+val ForestBackground = Color(0xFFF4F6F4)
+val ForestSurface = Color(0xFFFFFFFF)
+
+val RoseAccent = Color(0xFFD81B60)
+val RoseBackground = Color(0xFFFFF5F5)
+val RoseSurface = Color(0xFFFFFFFF)
+
+val OceanAccent = Color(0xFF1976D2)
+val OceanBackground = Color(0xFFF0F4F8)
+val OceanSurface = Color(0xFFFFFFFF)
+

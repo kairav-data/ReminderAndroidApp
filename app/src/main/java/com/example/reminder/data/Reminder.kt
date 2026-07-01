@@ -18,5 +18,8 @@ data class Reminder(
     
     // New fields for retention / auto-cleanup period
     val deleteAfterDuration: Long? = null, // Milliseconds duration to keep after completion. null = Keep forever
-    val completedAt: Long? = null          // Epoch millis timestamp when marked completed
+    val completedAt: Long? = null,          // Epoch millis timestamp when marked completed
+    val isAlarmEnabled: Boolean = false,    // True if alarm should ring at due time
+    val isStarred: Boolean = false,         // True if the task is starred/flagged
+    val category: String = ""              // User-assigned category label
 )

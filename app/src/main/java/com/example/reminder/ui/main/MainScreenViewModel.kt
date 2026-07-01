@@ -36,7 +36,10 @@ class ReminderViewModel(private val repository: ReminderRepository) : ViewModel(
         description: String = "",
         dueDateTime: Long? = null,
         priority: ReminderPriority = ReminderPriority.MEDIUM,
-        deleteAfterDuration: Long? = null
+        deleteAfterDuration: Long? = null,
+        isAlarmEnabled: Boolean = false,
+        isStarred: Boolean = false,
+        category: String = ""
     ) {
         if (title.isBlank()) return
         viewModelScope.launch {
@@ -46,7 +49,10 @@ class ReminderViewModel(private val repository: ReminderRepository) : ViewModel(
                     description = description.trim(),
                     dueDateTime = dueDateTime,
                     priority = priority,
-                    deleteAfterDuration = deleteAfterDuration
+                    deleteAfterDuration = deleteAfterDuration,
+                    isAlarmEnabled = isAlarmEnabled,
+                    isStarred = isStarred,
+                    category = category.trim()
                 )
             )
         }
@@ -58,6 +64,14 @@ class ReminderViewModel(private val repository: ReminderRepository) : ViewModel(
 
     fun toggleComplete(reminder: Reminder) {
         viewModelScope.launch { repository.toggleComplete(reminder) }
+    }
+
+    fun clearData() {
+        viewModelScope.launch { repository.clearData() }
+    }
+
+    fun refresh() {
+        repository.getReminders()
     }
 
     fun updateReminder(reminder: Reminder) {

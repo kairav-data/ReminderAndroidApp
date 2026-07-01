@@ -5,6 +5,9 @@ import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import com.example.reminder.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -17,7 +20,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -28,6 +38,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.text.SimpleDateFormat
 import java.util.*
+import com.example.reminder.data.ResendEmailService
+import com.example.reminder.data.SupabaseAuthService
+import kotlinx.coroutines.launch
 
 enum class AuthState { LOGIN, SIGNUP, VERIFY }
 
@@ -56,6 +69,10 @@ fun AuthScreen(
     var errorMessage by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
 
+    val coroutineScope = rememberCoroutineScope()
+    var isLoading by remember { mutableStateOf(false) }
+    var verificationCode by remember { mutableStateOf("") }
+
     val calendar = Calendar.getInstance()
 
     // Date of Birth picker helper
@@ -72,6 +89,17 @@ fun AuthScreen(
         calendar.get(Calendar.DAY_OF_MONTH)
     )
 
+    val quote = remember {
+        val quotes = listOf(
+            "Plan your day, rule your life.",
+            "Focus on being productive instead of busy.",
+            "Your future is created by what you do today.",
+            "The secret of getting ahead is getting started.",
+            "Organizing is what you do before you do something."
+        )
+        quotes.random()
+    }
+
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
@@ -79,27 +107,32 @@ fun AuthScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(28.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 28.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            // iOS style app icon placeholder
-            Box(
-                modifier = Modifier
-                    .size(80.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(MaterialTheme.colorScheme.primary),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Check,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(44.dp)
+                // Render custom app logo
+                Image(
+                    painter = painterResource(id = R.drawable.app_logo),
+                    contentDescription = "App Logo",
+                    modifier = Modifier
+                        .size(140.dp)
                 )
-            }
 
-            Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(8.dp))
+
+            Text(
+                text = "Raven",
+                style = MaterialTheme.typography.headlineLarge.copy(
+                    fontWeight = FontWeight.ExtraBold,
+                    fontFamily = FontFamily.Serif,
+                    letterSpacing = 0.5.sp
+                ),
+                color = MaterialTheme.colorScheme.onBackground
+            )
+
+            Spacer(Modifier.height(8.dp))
 
             Text(
                 text = when (authState) {
@@ -107,9 +140,8 @@ fun AuthScreen(
                     AuthState.SIGNUP -> "Create Account"
                     AuthState.VERIFY -> "Verify Email"
                 },
-                style = MaterialTheme.typography.headlineLarge.copy(
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = (-1).sp
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontWeight = FontWeight.Bold
                 ),
                 color = MaterialTheme.colorScheme.onBackground
             )
@@ -124,7 +156,7 @@ fun AuthScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(24.dp))
 
             if (errorMessage.isNotBlank()) {
                 Text(
@@ -236,7 +268,7 @@ fun AuthScreen(
                 )
             } else {
                 // Email Verification flow
-                val savedEmail = sharedPrefs.getString("email", "your email") ?: "your email"
+                val savedEmail = sharedPrefs.getString("email", email) ?: email
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -256,7 +288,7 @@ fun AuthScreen(
                         )
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            "Verification link sent to:",
+                            "Verification code sent to:",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -266,8 +298,23 @@ fun AuthScreen(
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Spacer(Modifier.height(16.dp))
+                        OutlinedTextField(
+                            value = verificationCode,
+                            onValueChange = { if (it.length <= 6) verificationCode = it },
+                            label = { Text("6-Digit Code") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                            ),
+                            shape = RoundedCornerShape(10.dp),
+                            textStyle = LocalTextStyle.current.copy(textAlign = TextAlign.Center)
+                        )
+                        Spacer(Modifier.height(12.dp))
                         Text(
-                            "Please click the mock button below to simulate tapping the verification link from your email inbox.",
+                            "Please enter the 6-digit confirmation code sent to your email address.",
                             style = MaterialTheme.typography.bodySmall,
                             textAlign = TextAlign.Center,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -281,6 +328,7 @@ fun AuthScreen(
             // ── Primary Action button ────────────────────────────────────────
             Button(
                 onClick = {
+                    if (isLoading) return@Button
                     errorMessage = ""
                     when (authState) {
                         AuthState.SIGNUP -> {
@@ -288,39 +336,112 @@ fun AuthScreen(
                                 errorMessage = "Please fill in all details."
                                 return@Button
                             }
-                            // Save profile signup states (not verified yet)
-                            sharedPrefs.edit()
-                                .putString("name", firstName.trim())
-                                .putString("last_name", lastName.trim())
-                                .putString("dob", dob.trim())
-                                .putString("email", email.trim().lowercase())
-                                .putString("password", password)
-                                .putBoolean("is_verified", false)
-                                .apply()
                             
-                            authState = AuthState.VERIFY
+                            isLoading = true
+                            coroutineScope.launch {
+                                val otp = (100000..999999).random().toString()
+                                val result = ResendEmailService.sendOtpEmail(email.trim().lowercase(), otp)
+                                isLoading = false
+                                result.onSuccess {
+                                    // Save temporary details in shared preferences
+                                    sharedPrefs.edit()
+                                        .putString("temp_first_name", firstName.trim())
+                                        .putString("temp_last_name", lastName.trim())
+                                        .putString("temp_dob", dob.trim())
+                                        .putString("temp_email", email.trim().lowercase())
+                                        .putString("temp_password", password)
+                                        .putString("pending_otp", otp)
+                                        .apply()
+                                    authState = AuthState.VERIFY
+                                }.onFailure { error ->
+                                    errorMessage = error.message ?: "Failed to send verification email."
+                                }
+                            }
                         }
                         AuthState.LOGIN -> {
-                            val savedEmail = sharedPrefs.getString("email", "") ?: ""
-                            val savedPassword = sharedPrefs.getString("password", "") ?: ""
-                            val isVerified = sharedPrefs.getBoolean("is_verified", false)
-
-                            if (email.trim().lowercase() == savedEmail && password == savedPassword) {
-                                if (isVerified) {
-                                    onAuthSuccess()
-                                } else {
-                                    authState = AuthState.VERIFY
+                            if (email.isBlank() || password.isBlank()) {
+                                errorMessage = "Please enter email and password."
+                                return@Button
+                            }
+                            
+                            isLoading = true
+                            coroutineScope.launch {
+                                val result = SupabaseAuthService.signIn(email.trim().lowercase(), password)
+                                isLoading = false
+                                when (result) {
+                                    is SupabaseAuthService.AuthResult.Success -> {
+                                        sharedPrefs.edit()
+                                            .putString("user_id", result.userId)
+                                            .putString("access_token", result.accessToken)
+                                            .putString("refresh_token", result.refreshToken)
+                                            .putString("name", result.firstName)
+                                            .putString("last_name", result.lastName)
+                                            .putString("dob", result.dob)
+                                            .putString("email", result.email.ifBlank { email.trim().lowercase() })
+                                            .putString("password", password)
+                                            .putBoolean("is_verified", true)
+                                            .apply()
+                                        onAuthSuccess()
+                                    }
+                                    is SupabaseAuthService.AuthResult.Error -> {
+                                        errorMessage = result.message
+                                    }
                                 }
-                            } else {
-                                errorMessage = "Invalid email or password."
                             }
                         }
                         AuthState.VERIFY -> {
-                            // Simulate link verification
-                            sharedPrefs.edit()
-                                .putBoolean("is_verified", true)
-                                .apply()
-                            onAuthSuccess()
+                            if (verificationCode.isBlank()) {
+                                errorMessage = "Please enter the 6-digit verification code."
+                                return@Button
+                            }
+                            val savedOtp = sharedPrefs.getString("pending_otp", "") ?: ""
+                            if (verificationCode.trim() == savedOtp) {
+                                val tempEmail = sharedPrefs.getString("temp_email", "") ?: ""
+                                val tempPassword = sharedPrefs.getString("temp_password", "") ?: ""
+                                val tempFirstName = sharedPrefs.getString("temp_first_name", "") ?: ""
+                                val tempLastName = sharedPrefs.getString("temp_last_name", "") ?: ""
+                                val tempDob = sharedPrefs.getString("temp_dob", "") ?: ""
+
+                                isLoading = true
+                                coroutineScope.launch {
+                                    val signUpResult = SupabaseAuthService.signUp(
+                                        email = tempEmail,
+                                        password = tempPassword,
+                                        firstName = tempFirstName,
+                                        lastName = tempLastName,
+                                        dob = tempDob
+                                    )
+                                    isLoading = false
+                                    if (signUpResult is SupabaseAuthService.AuthResult.Success) {
+                                        if (signUpResult.accessToken.isBlank()) {
+                                            errorMessage = "Account created. Please confirm your email settings: Turn OFF 'Confirm email' in your Supabase Auth dashboard to enable instant launch."
+                                            return@launch
+                                        }
+                                        sharedPrefs.edit()
+                                            .putString("user_id", signUpResult.userId)
+                                            .putString("access_token", signUpResult.accessToken)
+                                            .putString("refresh_token", signUpResult.refreshToken)
+                                            .putString("name", tempFirstName)
+                                            .putString("last_name", tempLastName)
+                                            .putString("dob", tempDob)
+                                            .putString("email", tempEmail)
+                                            .putString("password", tempPassword)
+                                            .putBoolean("is_verified", true)
+                                            .remove("pending_otp")
+                                            .remove("temp_first_name")
+                                            .remove("temp_last_name")
+                                            .remove("temp_dob")
+                                            .remove("temp_email")
+                                            .remove("temp_password")
+                                            .apply()
+                                        onAuthSuccess()
+                                    } else if (signUpResult is SupabaseAuthService.AuthResult.Error) {
+                                        errorMessage = signUpResult.message
+                                    }
+                                }
+                            } else {
+                                errorMessage = "Invalid verification code. Please try again."
+                            }
                         }
                     }
                 },
@@ -328,23 +449,63 @@ fun AuthScreen(
                     .fillMaxWidth()
                     .height(50.dp),
                 shape = RoundedCornerShape(12.dp),
+                enabled = !isLoading,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary
                 )
             ) {
-                Text(
-                    text = when (authState) {
-                        AuthState.LOGIN -> "Log In"
-                        AuthState.SIGNUP -> "Sign Up"
-                        AuthState.VERIFY -> "Verify & Launch"
-                    },
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
-                )
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Text(
+                        text = when (authState) {
+                            AuthState.LOGIN -> "Log In"
+                            AuthState.SIGNUP -> "Sign Up"
+                            AuthState.VERIFY -> "Verify & Launch"
+                        },
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
+                    )
+                }
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(20.dp))
+
+            // Dynamic productivity quote box
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Star,
+                        contentDescription = "Quote",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = quote,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontStyle = FontStyle.Italic,
+                            fontWeight = FontWeight.Medium
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(20.dp))
 
             // ── Auth switcher footer ─────────────────────────────────────────
             if (authState != AuthState.VERIFY) {
@@ -378,5 +539,35 @@ fun AuthScreen(
                 }
             }
         }
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Custom Path-Based Feather Composable
+// ─────────────────────────────────────────────────────────────────────────────
+@Composable
+fun Feather(modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.primary) {
+    Canvas(modifier = modifier) {
+        val path = androidx.compose.ui.graphics.Path().apply {
+            moveTo(size.width * 0.1f, size.height * 0.9f)
+            cubicTo(
+                size.width * 0.05f, size.height * 0.6f,
+                size.width * 0.3f, size.height * 0.2f,
+                size.width * 0.9f, size.height * 0.1f
+            )
+            cubicTo(
+                size.width * 0.8f, size.height * 0.4f,
+                size.width * 0.6f, size.height * 0.7f,
+                size.width * 0.1f, size.height * 0.9f
+            )
+        }
+        drawPath(path = path, color = color)
+        
+        drawLine(
+            color = color.copy(alpha = 0.8f),
+            start = androidx.compose.ui.geometry.Offset(size.width * 0.15f, size.height * 0.85f),
+            end = androidx.compose.ui.geometry.Offset(size.width * 0.85f, size.height * 0.15f),
+            strokeWidth = 3f
+        )
     }
 }

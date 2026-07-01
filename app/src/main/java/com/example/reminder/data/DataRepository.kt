@@ -23,12 +23,15 @@ interface ReminderRepository {
     suspend fun deleteReminder(reminder: Reminder)
     suspend fun deleteReminderById(id: Long)
     suspend fun toggleComplete(reminder: Reminder)
+    fun clearData()
 }
 
 class DefaultReminderRepository(
     private val dao: ReminderDao,
     private val context: Context
 ) : ReminderRepository {
+
+    override fun clearData() {}
 
     override fun getReminders(): Flow<List<Reminder>> {
         // Asynchronously clean up expired reminders on database access
@@ -54,34 +57,42 @@ class DefaultReminderRepository(
 
     override suspend fun addReminder(reminder: Reminder): Long {
         val id = dao.insertReminder(reminder)
+        ReminderAlarmScheduler(context).schedule(reminder.copy(id = id))
         ReminderWidgetProvider.triggerUpdate(context)
         return id
     }
 
     override suspend fun updateReminder(reminder: Reminder) {
         dao.updateReminder(reminder)
+        ReminderAlarmScheduler(context).schedule(reminder)
         ReminderWidgetProvider.triggerUpdate(context)
     }
 
     override suspend fun deleteReminder(reminder: Reminder) {
         dao.deleteReminder(reminder)
+        ReminderAlarmScheduler(context).cancel(reminder.id)
         ReminderWidgetProvider.triggerUpdate(context)
     }
 
     override suspend fun deleteReminderById(id: Long) {
         dao.deleteReminderById(id)
+        ReminderAlarmScheduler(context).cancel(id)
         ReminderWidgetProvider.triggerUpdate(context)
     }
 
     override suspend fun toggleComplete(reminder: Reminder) {
         val nextCompletedState = !reminder.isCompleted
         val completedTimestamp = if (nextCompletedState) System.currentTimeMillis() else null
-        dao.updateReminder(
-            reminder.copy(
-                isCompleted = nextCompletedState,
-                completedAt = completedTimestamp
-            )
+        val updatedReminder = reminder.copy(
+            isCompleted = nextCompletedState,
+            completedAt = completedTimestamp
         )
+        dao.updateReminder(updatedReminder)
+        if (nextCompletedState) {
+            ReminderAlarmScheduler(context).cancel(reminder.id)
+        } else {
+            ReminderAlarmScheduler(context).schedule(updatedReminder)
+        }
         ReminderWidgetProvider.triggerUpdate(context)
     }
 }
